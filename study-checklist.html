@@ -234,36 +234,69 @@
     .footnote, .storage-note { margin: 9px 0 0; color: var(--muted); font-size: .8rem; }
     .storage-note { color: #834716; }
     .reward-layer { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
-    .starburst { position: absolute; }
-    .starburst::before {
+    .reward-burst { position: absolute; }
+    .effect-star-ring::before {
       content: "";
       position: absolute;
       inset: -22px;
-      border: 3px solid #ffd964;
+      border: 3px solid var(--reward-accent);
       border-radius: 50%;
-      animation: orbit-ring 720ms ease-out both;
+      animation: reward-ring 780ms ease-out both;
     }
-    .burst-core, .spark {
+    .reward-core, .reward-particle {
       position: absolute;
+      top: 0;
+      left: 0;
       line-height: 1;
       text-shadow: 0 1px 2px #27184e48;
     }
-    .burst-core { color: #ffc942; font-size: 54px; animation: star-lift 950ms ease-out both; }
-    .spark { color: var(--spark-color); font-size: var(--spark-size); animation: spark-fly 850ms cubic-bezier(.14, .8, .3, 1) both; }
-    @keyframes orbit-ring {
+    .reward-core { color: var(--reward-accent); font-size: clamp(38px, 13vw, 54px); animation: reward-pop var(--reward-duration) ease-out both; }
+    .effect-rocket .reward-core { animation-name: reward-launch; }
+    .effect-books .reward-core { animation-name: reward-book; }
+    .reward-particle {
+      color: var(--particle-color);
+      font-size: var(--particle-size);
+      animation: reward-flight var(--reward-duration) var(--particle-delay) ease-out both;
+    }
+    .reward-confetti { width: .42em; height: .78em; border-radius: .12em; background: currentColor; }
+    .reward-bubble {
+      width: 1em;
+      height: 1em;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 27%, #fff 0 10%, #fff7 11% 27%, #f4e7ff33 54%, #a7d9ff55);
+    }
+    .reward-glow { width: .42em; height: .42em; border-radius: 50%; background: currentColor; box-shadow: 0 0 .55em currentColor; }
+    .reward-streak { width: 1.85em; height: .19em; border-radius: 99px; background: linear-gradient(90deg, transparent, currentColor); }
+    .reward-ribbon { width: 1.2em; height: .23em; border-radius: 99px; background: currentColor; }
+    @keyframes reward-ring {
       from { opacity: .9; transform: scale(.65); }
-      to { opacity: 0; transform: scale(4); }
+      to { opacity: 0; transform: scale(3.8); }
     }
-    @keyframes star-lift {
-      0% { opacity: 0; transform: translate(-50%, -50%) scale(.25) rotate(-30deg); }
-      24% { opacity: 1; transform: translate(-50%, -92%) scale(1.25) rotate(12deg); }
-      65% { opacity: 1; }
-      100% { opacity: 0; transform: translate(-50%, -210%) scale(.8) rotate(32deg); }
+    @keyframes reward-pop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.28); }
+      25% { opacity: 1; transform: translate(-50%, -77%) scale(1.12); }
+      76% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -143%) scale(.8); }
     }
-    @keyframes spark-fly {
-      0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
-      20%, 62% { opacity: 1; }
-      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--spin)) scale(.5); }
+    @keyframes reward-launch {
+      0% { opacity: 0; transform: translate(-60%, -20%) rotate(-13deg) scale(.45); }
+      24% { opacity: 1; transform: translate(-45%, -65%) rotate(-8deg) scale(1.08); }
+      74% { opacity: 1; }
+      100% { opacity: 0; transform: translate(125%, -236%) rotate(12deg) scale(.72); }
+    }
+    @keyframes reward-book {
+      0% { opacity: 0; transform: translate(-50%, -50%) rotateY(-75deg) scale(.6); }
+      35% { opacity: 1; transform: translate(-50%, -70%) rotateY(0deg) scale(1.1); }
+      78% { opacity: 1; transform: translate(-50%, -91%) rotateY(14deg); }
+      100% { opacity: 0; transform: translate(-50%, -125%) rotateY(55deg) scale(.8); }
+    }
+    @keyframes reward-flight {
+      0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)) translate(-50%, -50%) rotate(var(--start-angle)) scale(.52); }
+      18% { opacity: 1; }
+      52% { transform: translate(var(--mid-x), var(--mid-y)) translate(-50%, -50%) rotate(var(--mid-angle)); }
+      75% { opacity: .94; }
+      100% { opacity: 0; transform: translate(var(--to-x), var(--to-y)) translate(-50%, -50%) rotate(var(--end-angle)) scale(.74); }
     }
     .reward-toast {
       position: fixed;
@@ -276,18 +309,18 @@
       align-items: center;
       gap: 12px;
       padding: 12px 16px;
-      border: 1px solid #f4d681;
+      border: 1px solid var(--reward-accent, #f4d681);
       border-radius: 16px;
       background: #fff6da;
       color: #3f2465;
       box-shadow: 0 10px 35px #2b184c30;
       pointer-events: none;
     }
-    .reward-star { flex: none; color: #a65b15; font-size: 1.8rem; }
+    .reward-icon { flex: none; color: #a65b15; font-size: 1.8rem; }
     .reward-toast strong { display: block; }
     .reward-toast p { margin: 2px 0 0; }
     @media (prefers-reduced-motion: reduce) {
-      .starburst::before, .burst-core, .spark { animation: none; }
+      .reward-layer { display: none; }
     }
     @media (forced-colors: active) {
       .task-check { appearance: auto; }
@@ -483,22 +516,22 @@
   </dialog>
   <div class="reward-layer" id="reward-layer" aria-hidden="true"></div>
   <div class="reward-toast" id="reward-toast" aria-hidden="true" hidden>
-    <span class="reward-star">★</span>
+    <span class="reward-icon" id="reward-icon">★</span>
     <div><strong id="reward-title"></strong><p id="reward-text"></p></div>
   </div>
   <p class="sr-only" id="reward-announcement" role="status"></p>
   <script>
     const byId = id => document.getElementById(id);
     const originalTasks = [
-      { id: 'homework', name: '学校作业', icon: '✏️', tint: '#f2e6ff', cheer: '一笔一画写下来，你把作业认真做完啦！' },
-      { id: 'math', name: '数学计算', icon: '🔢', tint: '#e3eeff', cheer: '数字小能手，你的计算越来越熟练了！' },
-      { id: 'xueersi', name: '学而思阅读', icon: '📚', tint: '#def6ee', cheer: '读完一本书或一篇文章，就多发现了一点新世界！' },
-      { id: 'jf', name: 'JF', icon: '🚀', tint: '#ffeadf', cheer: '你又完成了一项挑战！给坚持的你点个赞。', weekly: true },
-      { id: 'reading', name: '阅读理解', icon: '🔍', tint: '#fff1cd', cheer: '读懂文字里的线索，真像个小小侦探！', weekly: true },
-      { id: 'writing', name: '写字', icon: '🖊️', tint: '#e5e5ff', cheer: '一笔一画写得真认真，你的字又进步啦！', weekly: true },
-      { id: 'chinese-paper', name: '语文复习卷', icon: '📝', tint: '#ffe8ec', cheer: '字词和句子都练过了，你的努力看得见！', weekend: true },
-      { id: 'math-paper', name: '数学复习卷', icon: '🧮', tint: '#e4edff', cheer: '一道一道把题解出来，这份耐心真了不起！', weekend: true },
-      { id: 'english-paper', name: '英语复习卷', icon: '🔤', tint: '#efe7ff', cheer: 'Well done！你又向英语小达人迈了一步。', weekend: true }
+      { id: 'homework', name: '学校作业', icon: '✏️', tint: '#f2e6ff' },
+      { id: 'math', name: '数学计算', icon: '🔢', tint: '#e3eeff' },
+      { id: 'xueersi', name: '学而思阅读', icon: '📚', tint: '#def6ee' },
+      { id: 'jf', name: 'JF', icon: '🚀', tint: '#ffeadf', weekly: true },
+      { id: 'reading', name: '阅读理解', icon: '🔍', tint: '#fff1cd', weekly: true },
+      { id: 'writing', name: '写字', icon: '🖊️', tint: '#e5e5ff', weekly: true },
+      { id: 'chinese-paper', name: '语文复习卷', icon: '📝', tint: '#ffe8ec', weekend: true },
+      { id: 'math-paper', name: '数学复习卷', icon: '🧮', tint: '#e4edff', weekend: true },
+      { id: 'english-paper', name: '英语复习卷', icon: '🔤', tint: '#efe7ff', weekend: true }
     ];
     const weeklyGoal = 3;
     function makePlan(id, label, prefix, replacements = {}) {
@@ -515,8 +548,8 @@
     const plans = [
       makePlan('1', '计划一', ''),
       makePlan('2', '计划二', 'p2:', {
-        math: { id: 'piano', name: '钢琴', icon: '🎹', tint: '#e3eeff', cheer: '每一次练习都让琴声更流畅，今天又进步了一点！' },
-        writing: { id: 'calculation', name: '计算训练', icon: '🔢', tint: '#e5e5ff', cheer: '你一道题一道题认真算完了，真有耐心！' }
+        math: { id: 'piano', name: '钢琴', icon: '🎹', tint: '#e3eeff' },
+        writing: { id: 'calculation', name: '计算训练', icon: '🔢', tint: '#e5e5ff' }
       })
     ];
     let activePlan = plans[0];
@@ -571,9 +604,9 @@
         : `${fullDate(first)} ${weekDays[first.weekday]}`;
     }
 
-    const now = new Date();
     const twoDigits = number => String(number).padStart(2, '0');
-    const today = `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
+    const localDateId = date => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+    const today = localDateId(new Date());
     const todayIndex = periods.findIndex(period => period.days.some(day => day.iso === today));
     let activeIndex = todayIndex >= 0 ? todayIndex : today < startLabel.dateTime ? 0 : periods.length - 1;
     const markedTasks = new Set();
@@ -717,41 +750,184 @@
       rewardLayer.replaceChildren();
     }
 
-    function celebrate(task, trigger) {
-      clearReward();
-      const title = `+1 颗星 · ${task.name}完成啦！`;
-      byId('reward-title').textContent = title;
-      byId('reward-text').textContent = task.cheer;
-      rewardAnnouncement.textContent = `${title}${task.cheer}`;
-      rewardToast.hidden = false;
-      rewardTimer = setTimeout(clearReward, 5200);
+    const ellipse = (angle, x, y = x) => [Math.cos(angle) * x, Math.sin(angle) * y];
+    function heartPoint(angle, scale) {
+      const x = 16 * Math.pow(Math.sin(angle), 3);
+      const y = 13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle);
+      return [x * scale, -y * scale - 17];
+    }
 
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const celebrationEffects = [
+      { id: 'star-ring', label: '星环绽放', icon: '★', accent: '#ffbf42', count: 18, duration: 980, symbols: ['★', '✦'],
+        path: (i, angle) => [[0, 0], ellipse(angle, 54), ellipse(angle, 96 + (i % 3) * 15)] },
+      { id: 'confetti', label: '彩纸瀑布', icon: '🎊', accent: '#ea78a3', count: 18, duration: 1380, shape: 'confetti',
+        path: (i, angle, x) => [[x, -136], [x + Math.sin(i) * 16, -25 + (i % 4) * 10], [x + Math.cos(i) * 21, 106]] },
+      { id: 'balloons', label: '气球升空', icon: '🎈', accent: '#f7856c', count: 8, duration: 1460, size: 24, symbols: ['🎈'],
+        path: (i, angle, x) => [[x * .62, 86], [x + Math.sin(i) * 13, -23], [x * 1.03, -132 + (i % 3) * 13]] },
+      { id: 'bubbles', label: '泡泡漂浮', icon: '🫧', accent: '#65bce1', count: 12, duration: 1530, size: 21, shape: 'bubble',
+        path: (i, angle, x) => [[x * .48, 44 + (i % 3) * 16], [x + Math.cos(i) * 17, -30], [x * 1.04, -99 - (i % 4) * 11]] },
+      { id: 'rocket', label: '火箭起飞', icon: '🚀', accent: '#ff9d5f', count: 14, duration: 1170, symbols: ['✦', '·'],
+        path: (i, angle) => [[45 - i * 4, -54 + i * 5], [-i * 5, 12 + (i % 5) * 9], [-29 - i * 7, 47 + (i % 5) * 13]] },
+      { id: 'rainbow', label: '彩虹拱桥', icon: '🌈', accent: '#be88f7', count: 15, duration: 1310, symbols: ['✦', '●'],
+        path: (i, angle, x) => {
+          const arc = Math.PI * (1 + (x + 110) / 220);
+          return [[x * .22, 14], ellipse(arc, 69, 48), ellipse(arc, 119, 91)];
+        } },
+      { id: 'hearts', label: '爱心花火', icon: '♥', accent: '#ed6c96', count: 16, duration: 1230, symbols: ['♥', '♡'],
+        path: (i, angle) => [[0, 8], heartPoint(angle, 2.8), heartPoint(angle, 6.1)] },
+      { id: 'music', label: '音符跳跳', icon: '♫', accent: '#866de5', count: 12, duration: 1190, size: 21, symbols: ['♪', '♫', '♬'],
+        path: (i, angle, x) => [[x * .45, 58], [x + Math.sin(i) * 11, -80 + (i % 3) * 11], [x * 1.08, 37 + (i % 4) * 12]] },
+      { id: 'petals', label: '花瓣旋舞', icon: '✿', accent: '#ec91bc', count: 14, duration: 1480, symbols: ['❀', '✿', '❁'],
+        path: (i, angle) => [[Math.cos(angle) * 90, -109], [Math.cos(angle + .85) * 106, -12], [Math.cos(angle + 1.7) * 122, 96 + (i % 3) * 9]] },
+      { id: 'fireflies', label: '萤火虫环绕', icon: '✧', accent: '#5bbd9b', count: 17, duration: 1470, size: 22, shape: 'glow',
+        path: (i, angle) => [ellipse(angle, 38, 28), ellipse(angle + 1.6, 85, 58), ellipse(angle + 3.05, 105, 76)] },
+      { id: 'meteors', label: '彗星掠过', icon: '☄', accent: '#6895ee', count: 12, duration: 1120, size: 24, shape: 'streak',
+        path: (i, angle) => [[-131 + (i % 4) * 12, -132 + i * 8], [-11 + (i % 4) * 12, -71 + i * 8], [115 - (i % 3) * 8, -10 + i * 8]] },
+      { id: 'ribbons', label: '彩带波浪', icon: '🎉', accent: '#a587ed', count: 16, duration: 1300, size: 20, shape: 'ribbon',
+        path: (i, angle) => {
+          const side = i % 2 ? 1 : -1;
+          return [[side * 12, 7], [side * (45 + i * 2), Math.sin(i * .7) * 58], [side * (104 + (i % 5) * 6), Math.cos(i * .7) * 82]];
+        } },
+      { id: 'numbers', label: '数字跳格', icon: '🔢', accent: '#61a7db', count: 14, duration: 1190, size: 19, symbols: ['2', '5', '+', '8', '×', '÷'],
+        path: (i, angle, x) => [[x * .44, 57 + (i % 2) * 18], [x, -62 - (i % 3) * 15], [x * 1.13, 13 + (i % 4) * 14]] },
+      { id: 'books', label: '书页翻开', icon: '📖', accent: '#76aedd', count: 12, duration: 1350, size: 18, symbols: ['📄', '✧'],
+        path: (i, angle, x) => [[x * .13, 10], [x * .72, -49 + (i % 3) * 13], [x * 1.14, 54 + (i % 4) * 15]] },
+      { id: 'ink', label: '笔尖彩墨', icon: '✏️', accent: '#b18bd9', count: 14, duration: 1280, symbols: ['✎', '✧', '·'],
+        path: (i, angle, x) => [[x * .43 - 20, 28], [x * .78, Math.sin(i * .64) * 37 - 23], [x * 1.15, Math.sin(i * .64) * 64 - 48]] }
+    ];
+    const rewardTopics = {
+      homework: { action: '认真完成学校作业', effects: ['star-ring', 'confetti', 'books', 'ribbons'] },
+      math: { action: '耐心练习数学计算', effects: ['numbers', 'meteors', 'bubbles', 'star-ring'] },
+      xueersi: { action: '带着好奇心阅读', effects: ['books', 'fireflies', 'petals', 'rainbow'] },
+      jf: { action: '坚持做完这项 JF 挑战', effects: ['rocket', 'meteors', 'confetti', 'star-ring'] },
+      reading: { action: '仔细寻找文字里的线索', effects: ['books', 'fireflies', 'rainbow', 'petals'] },
+      writing: { action: '一笔一画练字', effects: ['ink', 'petals', 'ribbons', 'fireflies'] },
+      piano: { action: '认真练习钢琴上的旋律', effects: ['music', 'ribbons', 'bubbles', 'hearts'] },
+      calculation: { action: '一道一道练习计算', effects: ['numbers', 'meteors', 'bubbles', 'star-ring'] },
+      'chinese-paper': { action: '认真复习字词和句子', effects: ['books', 'ink', 'petals', 'rainbow'] },
+      'math-paper': { action: '一步步解出数学题', effects: ['numbers', 'star-ring', 'meteors', 'confetti'] },
+      'english-paper': { action: '用心练习英语单词和句子', effects: ['books', 'rainbow', 'balloons', 'music'] }
+    };
+    const encouragements = [
+      action => `给刚刚${action}的你一个小掌声！`,
+      action => `今天${action}，你又往前走了一小步！`,
+      action => `你愿意花时间${action}，这份认真很棒！`,
+      action => `这颗星送给愿意${action}的你！`,
+      action => `每次${action}，都在给明天的自己攒本领！`,
+      action => `你按自己的节奏${action}，这样的坚持值得庆祝！`,
+      action => `和坚持${action}的自己击个掌！`,
+      action => `你用行动完成了一个小目标：${action}！`,
+      action => `这次你${action}，下次就多了一点经验！`,
+      action => `不用一下子全学会，肯${action}就值得庆祝！`,
+      action => `看，你真的花时间${action}了，给自己笑一个吧！`,
+      action => `刚刚花了时间${action}，现在可以伸伸手、放松一下啦！`,
+      action => `这颗星记下了你${action}时的那份用心！`,
+      action => `每次肯${action}，离你自己的小目标就近一点！`,
+      action => `你愿意开始${action}，而且坚持到了最后！`,
+      action => `先专心${action}，这一件你已经做好啦！`,
+      action => `收好这颗星，记住今天${action}时的认真！`,
+      action => `能做到${action}，你可以为自己感到高兴！`
+    ];
+    const rewardColors = ['#ef74ac', '#ffc843', '#a178f4', '#4ac5ad', '#67aaff'];
+
+    function randomCycle(values) {
+      const remaining = [];
+      let previous;
+      return prefer => {
+        if (!remaining.length) remaining.push(...values);
+        const choices = remaining.filter(value => value !== previous);
+        const preferred = prefer ? choices.filter(prefer) : [];
+        const pool = preferred.length ? preferred : choices;
+        const selected = pool[Math.floor(Math.random() * pool.length)];
+        remaining.splice(remaining.indexOf(selected), 1);
+        previous = selected;
+        return selected;
+      };
+    }
+
+    const nextEffect = randomCycle(celebrationEffects);
+    const nextEncouragement = randomCycle(encouragements);
+
+    function makeOccasion(notes, effects) {
+      return { nextNote: randomCycle(notes), effects };
+    }
+
+    const occasions = new Map([
+      [startLabel.dateTime, makeOccasion(['打卡计划启程啦，第一步就值得庆祝！', '起步这天，先收好眼前这颗努力星！'], ['rocket', 'balloons'])],
+      [endLabel.dateTime, makeOccasion(['计划收官日，今天的认真也值得一颗星！', '收官这天，为又完成一项任务的自己鼓掌！'], ['star-ring', 'ribbons'])],
+      ['12-31', makeOccasion(['跨年日，把这一份认真也收进旧年的回忆吧！', '旧年的最后一天，也留下了你努力的脚印！'], ['meteors', 'confetti'])],
+      ['01-01', makeOccasion(['元旦快乐！新一年，从做好一件小事开始。', '新年第一天，把这颗努力星当作一个小礼物！'], ['confetti', 'ribbons', 'star-ring'])],
+      ['2027-01-15', makeOccasion(['腊八快乐！进步就像熬一碗粥，耐心一点点积累。', '腊八这天，也给用心的自己送一份暖暖的鼓励！'], ['hearts', 'fireflies'])]
+    ]);
+
+    function occasionFor(period) {
+      // A shared weekend has a specific date only when the check-in is made on one of its days.
+      const day = period.days.length === 1 ? period.days[0] : period.days.find(entry => entry.iso === localDateId(new Date()));
+      return day && (occasions.get(day.iso.slice(5)) || occasions.get(day.iso));
+    }
+
+    function renderRewardEffect(effect, trigger) {
+      const { innerWidth: width, innerHeight: height } = window;
+      const scale = Math.min(1, width / 360, height / 420);
+      const marginX = 143 * scale;
+      const marginY = 153 * scale;
       const rect = trigger.getBoundingClientRect();
       const burst = document.createElement('div');
-      burst.className = 'starburst';
-      burst.style.left = `${rect.left + rect.width / 2}px`;
-      burst.style.top = `${rect.top + rect.height / 2}px`;
+      burst.className = `reward-burst effect-${effect.id}`;
+      burst.style.left = `${Math.max(marginX, Math.min(width - marginX, rect.left + rect.width / 2))}px`;
+      burst.style.top = `${Math.max(marginY, Math.min(height - marginY, rect.top + rect.height / 2))}px`;
+      burst.style.setProperty('--reward-accent', effect.accent);
+      burst.style.setProperty('--reward-duration', `${effect.duration}ms`);
+
       const core = document.createElement('span');
-      core.className = 'burst-core';
-      core.textContent = '★';
+      core.className = 'reward-core';
+      core.textContent = effect.icon;
       burst.append(core);
-      const colors = ['#ffc843', '#ae79ff', '#f78db5', '#57cdb3', '#72b5ff'];
-      for (let index = 0; index < 18; index++) {
-        const ray = document.createElement('span');
-        const angle = index * Math.PI / 9;
-        const distance = 62 + (index % 4) * 21;
-        ray.className = 'spark';
-        ray.textContent = index % 3 === 0 ? '★' : '✦';
-        ray.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
-        ray.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
-        ray.style.setProperty('--spin', `${(index % 2 ? 1 : -1) * (100 + index * 10)}deg`);
-        ray.style.setProperty('--spark-color', colors[index % colors.length]);
-        ray.style.setProperty('--spark-size', `${15 + (index % 3) * 6}px`);
-        burst.append(ray);
+      const stops = ['from', 'mid', 'to'];
+      for (let index = 0; index < effect.count; index++) {
+        const particle = document.createElement('span');
+        particle.className = effect.shape ? `reward-particle reward-${effect.shape}` : 'reward-particle';
+        if (effect.symbols) particle.textContent = effect.symbols[index % effect.symbols.length];
+        const angle = index * 2 * Math.PI / effect.count;
+        const spread = (index / (effect.count - 1) - .5) * 220;
+        effect.path(index, angle, spread).forEach(([x, y], stop) => {
+          particle.style.setProperty(`--${stops[stop]}-x`, `${x * scale}px`);
+          particle.style.setProperty(`--${stops[stop]}-y`, `${y * scale}px`);
+        });
+        const streak = effect.shape === 'streak';
+        const rotation = (index % 2 ? -1 : 1) * (48 + (index % 5) * 23);
+        particle.style.setProperty('--start-angle', `${streak ? 27 : 0}deg`);
+        particle.style.setProperty('--mid-angle', `${streak ? 27 : rotation * .45}deg`);
+        particle.style.setProperty('--end-angle', `${streak ? 27 : rotation}deg`);
+        particle.style.setProperty('--particle-color', rewardColors[index % rewardColors.length]);
+        particle.style.setProperty('--particle-size', `${((effect.size || 15) + (index % 3) * 4) * scale}px`);
+        particle.style.setProperty('--particle-delay', `${(index % 5) * 38}ms`);
+        burst.append(particle);
       }
       rewardLayer.append(burst);
-      setTimeout(() => burst.remove(), 1000);
+      setTimeout(() => burst.remove(), effect.duration + 200);
+    }
+
+    function celebrate(period, task, trigger) {
+      clearReward();
+      const topic = rewardTopics[task.id];
+      const occasion = occasionFor(period);
+      const effect = nextEffect(item => topic.effects.includes(item.id) || (occasion && occasion.effects.includes(item.id)));
+      const encouragement = (occasion ? occasion.nextNote() : '') + nextEncouragement()(topic.action);
+      const title = `+1 颗星 · ${task.name}完成啦！`;
+      const icon = byId('reward-icon');
+      icon.textContent = effect.icon;
+      icon.title = effect.label;
+      byId('reward-title').textContent = title;
+      byId('reward-text').textContent = encouragement;
+      rewardAnnouncement.textContent = `${title}${encouragement}`;
+      rewardToast.style.setProperty('--reward-accent', effect.accent);
+      rewardToast.hidden = false;
+      rewardTimer = setTimeout(clearReward, occasion ? 6800 : 5200);
+
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        renderRewardEffect(effect, trigger);
+      }
     }
 
     function setTaskCompletion(period, task, completed, trigger) {
@@ -765,7 +941,7 @@
       else markedTasks.delete(key);
       updateProgress();
       if (!familySync || !familySync.record(key, completed)) saveProgress(task.plan, key, completed);
-      if (completed) celebrate(task, trigger);
+      if (completed) celebrate(period, task, trigger);
       else clearReward();
     }
 
