@@ -41,6 +41,7 @@
     }
     .eyebrow { margin: 0 0 4px; color: #e8deff; font-size: .79rem; font-weight: 700; letter-spacing: .14em; }
     h1 { margin: 0; font-size: clamp(1.95rem, 5vw, 3rem); line-height: 1.15; }
+    .current-plan { margin: 6px 0 0; font-weight: 800; overflow-wrap: anywhere; }
     .date-range { margin: 8px 0 0; font-size: .85rem; }
     time { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .star-counter {
@@ -69,6 +70,11 @@
     button { cursor: pointer; }
     button:disabled { color: #83788e; background: #f0edf5; cursor: default; }
     :focus-visible { outline: 3px solid #673dc1; outline-offset: 2px; }
+    .plan-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .plan-switch button { text-align: left; overflow-wrap: anywhere; }
+    .plan-switch button[aria-pressed="true"] { border-color: #8e69d4; background: #f0e7ff; }
+    .plan-switch strong, .plan-switch span { display: block; }
+    .plan-switch span { color: var(--muted); font-size: .77rem; font-weight: 400; }
     .screen-panel { margin-top: 14px; }
     .calendar {
       display: grid;
@@ -115,12 +121,12 @@
     .bottom-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .bottom-tools button { font-size: .87rem; }
     .device-note { margin: 8px 0; color: var(--muted); font-size: .78rem; }
-    .family-sync { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-    .family-sync summary { color: var(--purple); font-weight: 800; cursor: pointer; }
-    .family-sync p, .family-sync li { font-size: .88rem; }
-    .family-sync p { margin: 8px 0; }
-    .family-sync form, .sync-setup-result { display: grid; gap: 8px; margin: 10px 0; }
-    .family-sync input:not([type="checkbox"]), .family-sync textarea {
+    .settings-card { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .settings-card summary { color: var(--purple); font-weight: 800; cursor: pointer; }
+    .settings-card p, .settings-card li { font-size: .88rem; }
+    .settings-card p { margin: 8px 0; }
+    .settings-card form, .sync-setup-result { display: grid; gap: 8px; margin: 10px 0; }
+    .settings-card input:not([type="checkbox"]), .settings-card textarea {
       display: block;
       width: 100%;
       min-height: 44px;
@@ -129,8 +135,8 @@
       border-radius: 8px;
       font: inherit;
     }
-    .family-sync textarea { resize: vertical; }
-    .family-sync button { justify-self: start; }
+    .settings-card textarea { resize: vertical; }
+    .settings-card button { justify-self: start; }
     .sync-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
     #sync-notice { color: #834716; }
     #sync-notice:empty { display: none; }
@@ -294,7 +300,7 @@
       .heading { display: block; padding: 0; border: 0; background: none; color: #111; box-shadow: none; }
       h1 { font-size: 20pt; }
       .date-range { margin-top: 1mm; font-size: 10.5pt; }
-      .eyebrow, .hero-art, .star-counter, .screen-panel, .bottom-tools, .device-note, .family-sync,
+      .eyebrow, .hero-art, .star-counter, .plan-switch, .screen-panel, .bottom-tools, .device-note, .settings-card,
       .overview-score, .overview-interaction, .weekly-slot-date, .weekly-date-dialog,
       .storage-note, .reward-layer, .reward-toast { display: none !important; }
       #overview[hidden] { display: block !important; }
@@ -322,6 +328,7 @@
       <div>
         <p class="eyebrow">学习星球 · 收集我的小星星</p>
         <h1>星星打卡</h1>
+        <p class="current-plan" id="current-plan">计划一</p>
         <p class="date-range"><time datetime="2026-12-28">2026/12/28</time> — <time datetime="2027-01-29">2027/1/29</time></p>
         <div class="star-counter"><span aria-hidden="true">★</span> 累计 <span id="star-total">0 颗星</span></div>
       </div>
@@ -341,6 +348,10 @@
         </g>
       </svg>
     </header>
+    <nav class="plan-switch" aria-label="切换打卡计划">
+      <button type="button" id="plan-1" aria-pressed="true"><strong id="plan-1-name">计划一</strong><span>数学计算 · 写字</span></button>
+      <button type="button" id="plan-2" aria-pressed="false"><strong id="plan-2-name">计划二</strong><span>钢琴 · 计算训练</span></button>
+    </nav>
     <section class="screen-panel" aria-labelledby="mission-title">
       <div class="calendar">
         <button type="button" id="prev-period" aria-label="上一个打卡日">‹</button>
@@ -370,7 +381,7 @@
       <button type="button" id="overview-button" aria-controls="overview" aria-expanded="false">查看总表</button>
       <button type="button" id="print-button">打印总表</button>
     </div>
-    <details class="family-sync" id="family-sync">
+    <details class="settings-card" id="family-sync">
       <summary>家庭同步</summary>
       <p id="sync-status" role="status">在 GitHub Pages 线上版可以连接家庭同步。本地版只在当前浏览器保存。</p>
       <p id="sync-notice" role="status"></p>
@@ -378,7 +389,7 @@
         <label>家庭同步码
           <input id="sync-code" type="password" placeholder="STAR1.…" maxlength="240" autocomplete="off" autocapitalize="off" spellcheck="false" required>
         </label>
-        <label><input id="sync-seed" type="checkbox"> 如果共享记录为空，带上本机已有的打卡记录</label>
+        <label><input id="sync-seed" type="checkbox"> 如果共享记录为空，带上本机两份计划已有的打卡记录</label>
         <button id="sync-connect-button" type="submit">连接家庭记录</button>
       </form>
       <div id="sync-controls" hidden>
@@ -414,6 +425,20 @@
           </label>
         </div>
       </details>
+      <details class="settings-card">
+        <summary>设置孩子显示名</summary>
+        <p>显示名只保存在当前浏览器，不会公开或随家庭同步。留空可恢复默认名称。</p>
+        <form id="plan-name-form">
+          <label>计划一（数学计算 · 写字）
+            <input id="plan-1-input" maxlength="16" autocomplete="off" placeholder="计划一">
+          </label>
+          <label>计划二（钢琴 · 计算训练）
+            <input id="plan-2-input" maxlength="16" autocomplete="off" placeholder="计划二">
+          </label>
+          <button type="submit">保存显示名</button>
+        </form>
+        <p id="plan-name-status" role="status"></p>
+      </details>
     </details>
     <details class="device-note">
       <summary>给家长：在安卓上打开</summary>
@@ -443,7 +468,7 @@
           </thead>
         </table>
       </div>
-      <p class="footnote" id="calendar-rule">JF、阅读理解和写字每项每周任选 3 个工作日。周六、周日共用一组复习卷。按星期安排，不另调整节假日与调休。</p>
+      <p class="footnote" id="calendar-rule">每项周挑战任选 3 个工作日完成。周六、周日共用一组复习卷。按星期安排，不另调整节假日与调休。</p>
     </section>
   </main>
   <dialog class="weekly-date-dialog" id="weekly-date-dialog" aria-labelledby="weekly-date-title">
@@ -464,7 +489,7 @@
   <p class="sr-only" id="reward-announcement" role="status"></p>
   <script>
     const byId = id => document.getElementById(id);
-    const taskCatalog = [
+    const originalTasks = [
       { id: 'homework', name: '学校作业', icon: '✏️', tint: '#f2e6ff', cheer: '一笔一画写下来，你把作业认真做完啦！' },
       { id: 'math', name: '数学计算', icon: '🔢', tint: '#e3eeff', cheer: '数字小能手，你的计算越来越熟练了！' },
       { id: 'xueersi', name: '学而思阅读', icon: '📚', tint: '#def6ee', cheer: '读完一本书或一篇文章，就多发现了一点新世界！' },
@@ -475,17 +500,32 @@
       { id: 'math-paper', name: '数学复习卷', icon: '🧮', tint: '#e4edff', cheer: '一道一道把题解出来，这份耐心真了不起！', weekend: true },
       { id: 'english-paper', name: '英语复习卷', icon: '🔤', tint: '#efe7ff', cheer: 'Well done！你又向英语小达人迈了一步。', weekend: true }
     ];
-    const weekdayTasks = taskCatalog.filter(task => !task.weekend);
-    const dailyTasks = weekdayTasks.filter(task => !task.weekly);
-    const weeklyTasks = weekdayTasks.filter(task => task.weekly);
-    const weekendTasks = taskCatalog.filter(task => task.weekend);
     const weeklyGoal = 3;
-    const weekTarget = weeklyTasks.length * weeklyGoal;
+    function makePlan(id, label, prefix, replacements = {}) {
+      const plan = { id, label, prefix, keys: new Set() };
+      plan.tasks = originalTasks.map(task => Object.assign({}, task, replacements[task.id], { plan }));
+      plan.weekdayTasks = plan.tasks.filter(task => !task.weekend);
+      plan.dailyTasks = plan.weekdayTasks.filter(task => !task.weekly);
+      plan.weeklyTasks = plan.weekdayTasks.filter(task => task.weekly);
+      plan.weekendTasks = plan.tasks.filter(task => task.weekend);
+      plan.weekTarget = plan.weeklyTasks.length * weeklyGoal;
+      return plan;
+    }
+
+    const plans = [
+      makePlan('1', '计划一', ''),
+      makePlan('2', '计划二', 'p2:', {
+        math: { id: 'piano', name: '钢琴', icon: '🎹', tint: '#e3eeff', cheer: '每一次练习都让琴声更流畅，今天又进步了一点！' },
+        writing: { id: 'calculation', name: '计算训练', icon: '🔢', tint: '#e5e5ff', cheer: '你一道题一道题认真算完了，真有耐心！' }
+      })
+    ];
+    let activePlan = plans[0];
     const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
     const [startLabel, endLabel] = Array.from(document.querySelectorAll('.date-range time'));
     const startDay = new Date(`${startLabel.dateTime}T00:00:00Z`);
     const endDay = new Date(`${endLabel.dateTime}T00:00:00Z`);
     const storageKey = `study-checklist:${startLabel.dateTime}:${endLabel.dateTime}`;
+    const planStorageKey = plan => plan.id === '1' ? storageKey : `${storageKey}:plan-${plan.id}`;
     const periods = [];
     const workWeeks = [];
     for (const date = new Date(startDay); date <= endDay; date.setUTCDate(date.getUTCDate() + 1)) {
@@ -502,13 +542,27 @@
         previous.days.push(day);
       } else {
         const weekend = day.weekday === 6 || day.weekday === 0;
-        const period = { days: [day], weekend, weekIndex, tasks: weekend ? weekendTasks : weekdayTasks };
+        const period = { days: [day], weekend, weekIndex };
         periods.push(period);
         if (!weekend) workWeeks[weekIndex].push(period);
       }
     }
 
-    const taskKey = (period, task) => `${period.days[0].iso}:${task.id}`;
+    const dayTaskKey = (day, task) => `${task.plan.prefix}${day.iso}:${task.id}`;
+    const taskKey = (period, task) => dayTaskKey(period.days[0], task);
+    const periodTasks = (period, plan = activePlan) => period.weekend ? plan.weekendTasks : plan.weekdayTasks;
+    const fixedTasks = (period, plan = activePlan) => period.weekend ? plan.weekendTasks : plan.dailyTasks;
+    const taskGroups = new Map();
+    for (const plan of plans) {
+      plan.totalTasks = periods.reduce((sum, period) => sum + fixedTasks(period, plan).length, 0) + workWeeks.length * plan.weekTarget;
+      for (const period of periods) {
+        for (const task of periodTasks(period, plan)) {
+          const key = taskKey(period, task);
+          plan.keys.add(key);
+          taskGroups.set(key, task.weekly ? `${plan.id}:${period.weekIndex}:${task.id}` : null);
+        }
+      }
+    }
     const fullDate = day => `${day.month}月${day.number}日`;
     function periodLabel(period) {
       const [first, second] = period.days;
@@ -524,8 +578,6 @@
     let activeIndex = todayIndex >= 0 ? todayIndex : today < startLabel.dateTime ? 0 : periods.length - 1;
     const markedTasks = new Set();
     const localMarks = new Set();
-    const fixedTasks = period => period.weekend ? weekendTasks : dailyTasks;
-    const totalTasks = periods.reduce((sum, period) => sum + fixedTasks(period).length, 0) + workWeeks.length * weekTarget;
     const checkAssignments = new WeakMap();
     const weeklyOverviewGroups = [];
     const picker = byId('period-picker');
@@ -546,19 +598,50 @@
       storageNote.hidden = !message;
     }
 
-    try {
-      const saved = new Set((localStorage.getItem(storageKey) || '').split(','));
-      for (const period of periods) {
-        for (const task of period.tasks) {
-          // Fold earlier Sunday-only checks into the shared weekend task.
-          if (period.days.some(day => saved.has(`${day.iso}:${task.id}`))) markedTasks.add(taskKey(period, task));
+    for (const plan of plans) {
+      try {
+        const saved = new Set((localStorage.getItem(planStorageKey(plan)) || '').split(','));
+        for (const period of periods) {
+          for (const task of periodTasks(period, plan)) {
+            // Fold earlier Sunday-only checks into the shared weekend task.
+            if (period.days.some(day => saved.has(dayTaskKey(day, task)))) markedTasks.add(taskKey(period, task));
+          }
         }
+      } catch (error) {
+        console.warn('Unable to read the checklist progress.', error);
+        showStorageNote(`无法读取此浏览器中保存的${plan.label}记录。`);
       }
-    } catch (error) {
-      console.warn('Unable to read the checklist progress.', error);
-      showStorageNote('无法读取此浏览器中保存的打卡记录。');
     }
     for (const key of markedTasks) localMarks.add(key);
+
+    const planNameKey = 'star-checkin:plan-display-names-v1';
+    const nameStatus = byId('plan-name-status');
+    let displayNames = ['', ''];
+    try {
+      const savedNames = localStorage.getItem(planNameKey);
+      if (savedNames !== null) {
+        const values = JSON.parse(savedNames);
+        if (!validDisplayNames(values)) throw new Error('Invalid display names.');
+        displayNames = values;
+      }
+    } catch (error) {
+      nameStatus.textContent = '无法读取本机的显示名，已显示默认名称。';
+    }
+
+    function validDisplayNames(values) {
+      return Array.isArray(values) && values.length === plans.length &&
+        values.every(name => typeof name === 'string' && name.length <= 16);
+    }
+
+    function renderPlanNames() {
+      plans.forEach((plan, index) => {
+        const name = displayNames[index] || plan.label;
+        const current = activePlan === plan;
+        byId(`plan-${plan.id}-name`).textContent = name;
+        byId(`plan-${plan.id}`).setAttribute('aria-pressed', String(current));
+        if (current) byId('current-plan').textContent = name;
+      });
+    }
 
     function markedWorkdays(weekIndex, task) {
       return workWeeks[weekIndex].filter(period => markedTasks.has(taskKey(period, task)));
@@ -569,7 +652,7 @@
     }
 
     function weeklyScore(weekIndex) {
-      return weeklyTasks.reduce((sum, task) => sum + Math.min(weeklyGoal, weeklyCount(weekIndex, task)), 0);
+      return activePlan.weeklyTasks.reduce((sum, task) => sum + Math.min(weeklyGoal, weeklyCount(weekIndex, task)), 0);
     }
 
     function updateProgress() {
@@ -603,21 +686,23 @@
       byId('day-progress').max = selectedTasks.length;
       byId('day-progress').value = done;
       byId('day-score').textContent = `${done} / ${selectedTasks.length} 颗星`;
-      byId('weekly-score').textContent = `${weeklyScore(period.weekIndex)} / ${weekTarget} 次`;
-      byId('star-total').textContent = `${markedTasks.size} 颗星`;
+      byId('weekly-score').textContent = `${weeklyScore(period.weekIndex)} / ${activePlan.weekTarget} 次`;
+      const stars = Array.from(activePlan.keys).filter(key => markedTasks.has(key)).length;
+      byId('star-total').textContent = `${stars} 颗星`;
       const fixedDone = periods.reduce((sum, entry) => sum + fixedTasks(entry).filter(task => markedTasks.has(taskKey(entry, task))).length, 0);
       const weeklyDone = workWeeks.reduce((sum, _, index) => sum + weeklyScore(index), 0);
-      byId('overview-score').textContent = `计划进度 ${fixedDone + weeklyDone} / ${totalTasks} 项`;
+      byId('overview-score').textContent = `计划进度 ${fixedDone + weeklyDone} / ${activePlan.totalTasks} 项`;
       byId('mission-guide').textContent = done === selectedTasks.length
         ? '太棒了，固定任务的星星都点亮啦！'
         : period.days.length === 2 ? '周六、周日一起收集这三颗星，每科只点一次。' : '完成一项，就点亮一颗星！';
     }
 
-    function saveProgress() {
-      localMarks.clear();
-      for (const key of markedTasks) localMarks.add(key);
+    function saveProgress(plan, key, completed) {
+      if (completed) localMarks.add(key);
+      else localMarks.delete(key);
+      const saved = Array.from(plan.keys).filter(id => localMarks.has(id));
       try {
-        localStorage.setItem(storageKey, Array.from(markedTasks).join(','));
+        localStorage.setItem(planStorageKey(plan), saved.join(','));
         showStorageNote('');
       } catch (error) {
         console.warn('Unable to save the checklist progress.', error);
@@ -679,7 +764,7 @@
       if (completed) markedTasks.add(key);
       else markedTasks.delete(key);
       updateProgress();
-      if (!familySync || !familySync.record(key, completed)) saveProgress();
+      if (!familySync || !familySync.record(key, completed)) saveProgress(task.plan, key, completed);
       if (completed) celebrate(task, trigger);
       else clearReward();
     }
@@ -707,7 +792,7 @@
       byId('weekly-mission').hidden = period.weekend;
       const cards = [];
       const weeklyCards = [];
-      for (const task of period.tasks) {
+      for (const task of periodTasks(period)) {
         const card = document.createElement('label');
         card.className = 'task-card';
         const icon = document.createElement('span');
@@ -785,7 +870,10 @@
 
     function renderOverview() {
       const headings = byId('task-headings');
-      for (const task of taskCatalog) {
+      headings.replaceChildren();
+      for (const body of Array.from(checklist.tBodies)) body.remove();
+      weeklyOverviewGroups.length = 0;
+      for (const task of activePlan.tasks) {
         const heading = document.createElement('th');
         heading.scope = 'col';
         heading.classList.toggle('weekly-heading', Boolean(task.weekly));
@@ -812,7 +900,7 @@
           dateCell.append(dateText, dayName);
           row.append(dateCell);
 
-          for (const task of taskCatalog) {
+          for (const task of activePlan.tasks) {
             if (index > 0 && task.weekend) continue;
             if (task.weekly && !period.weekend && period !== workWeeks[period.weekIndex][0]) continue;
             const cell = row.insertCell();
@@ -841,6 +929,35 @@
       option.textContent = `${index === todayIndex ? '今天 · ' : ''}${periodLabel(period)}`;
       picker.append(option);
     });
+    plans.forEach((plan, index) => {
+      byId(`plan-${plan.id}-input`).value = displayNames[index];
+      byId(`plan-${plan.id}`).addEventListener('click', () => {
+        if (activePlan === plan) return;
+        activePlan = plan;
+        clearReward();
+        renderPlanNames();
+        renderOverview();
+        showPeriod(activeIndex);
+      });
+    });
+    byId('plan-name-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const names = plans.map(plan => byId(`plan-${plan.id}-input`).value.trim());
+      if (!validDisplayNames(names)) {
+        nameStatus.textContent = '每个显示名最多 16 个字符。';
+        return;
+      }
+      try {
+        localStorage.setItem(planNameKey, JSON.stringify(names));
+      } catch (error) {
+        nameStatus.textContent = '显示名未能保存，请检查浏览器设置。';
+        return;
+      }
+      displayNames = names;
+      renderPlanNames();
+      nameStatus.textContent = '已保存，仅在这个浏览器中显示。';
+    });
+    renderPlanNames();
     renderOverview();
     showPeriod(activeIndex);
     picker.addEventListener('change', () => showPeriod(Number(picker.value)));
@@ -878,12 +995,6 @@
           if (typeof startFamilySync !== 'function') {
             syncStatus.textContent = '家庭同步组件不可用，仍可在本机打卡。';
             return;
-          }
-          const taskGroups = new Map();
-          for (const period of periods) {
-            for (const task of period.tasks) {
-              taskGroups.set(taskKey(period, task), task.weekly ? `${period.weekIndex}:${task.id}` : null);
-            }
           }
           familySync = startFamilySync({
             plan: storageKey,
