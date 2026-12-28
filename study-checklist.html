@@ -115,6 +115,25 @@
     .bottom-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .bottom-tools button { font-size: .87rem; }
     .device-note { margin: 8px 0; color: var(--muted); font-size: .78rem; }
+    .family-sync { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .family-sync summary { color: var(--purple); font-weight: 800; cursor: pointer; }
+    .family-sync p, .family-sync li { font-size: .88rem; }
+    .family-sync p { margin: 8px 0; }
+    .family-sync form, .sync-setup-result { display: grid; gap: 8px; margin: 10px 0; }
+    .family-sync input:not([type="checkbox"]), .family-sync textarea {
+      display: block;
+      width: 100%;
+      min-height: 44px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font: inherit;
+    }
+    .family-sync textarea { resize: vertical; }
+    .family-sync button { justify-self: start; }
+    .sync-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    #sync-notice { color: #834716; }
+    #sync-notice:empty { display: none; }
     @media (min-width: 640px) { .task-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (hover: hover) {
       button:not(:disabled):hover, select:hover { border-color: #a18acb; }
@@ -275,7 +294,7 @@
       .heading { display: block; padding: 0; border: 0; background: none; color: #111; box-shadow: none; }
       h1 { font-size: 20pt; }
       .date-range { margin-top: 1mm; font-size: 10.5pt; }
-      .eyebrow, .hero-art, .star-counter, .screen-panel, .bottom-tools, .device-note,
+      .eyebrow, .hero-art, .star-counter, .screen-panel, .bottom-tools, .device-note, .family-sync,
       .overview-score, .overview-interaction, .weekly-slot-date, .weekly-date-dialog,
       .storage-note, .reward-layer, .reward-toast { display: none !important; }
       #overview[hidden] { display: block !important; }
@@ -351,7 +370,51 @@
       <button type="button" id="overview-button" aria-controls="overview" aria-expanded="false">查看总表</button>
       <button type="button" id="print-button">打印总表</button>
     </div>
-    <p class="device-note">打卡记录保存在当前浏览器，不会跨设备同步。</p>
+    <details class="family-sync" id="family-sync">
+      <summary>家庭同步</summary>
+      <p id="sync-status" role="status">在 GitHub Pages 线上版可以连接家庭同步。本地版只在当前浏览器保存。</p>
+      <p id="sync-notice" role="status"></p>
+      <form id="sync-connect" hidden>
+        <label>家庭同步码
+          <input id="sync-code" type="password" placeholder="STAR1.…" maxlength="240" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        </label>
+        <label><input id="sync-seed" type="checkbox"> 如果共享记录为空，带上本机已有的打卡记录</label>
+        <button id="sync-connect-button" type="submit">连接家庭记录</button>
+      </form>
+      <div id="sync-controls" hidden>
+        <div class="sync-buttons">
+          <button id="sync-refresh" type="button">立即同步</button>
+          <button id="sync-reveal" type="button">显示同步码</button>
+          <button id="sync-disconnect" type="button">断开本机同步</button>
+        </div>
+        <input id="sync-shared-code" aria-label="家庭同步码，仅分享给家人" readonly hidden>
+      </div>
+      <details id="sync-setup" hidden>
+        <summary>首次配置（家长）</summary>
+        <ol>
+          <li>新建 Supabase 项目，在 SQL Editor 运行<a href="supabase-sync.sql" target="_blank" rel="noopener">数据库配置脚本</a>。</li>
+          <li>在下面填项目 URL 和 Publishable Key（公开密钥），在浏览器生成一份家庭同步码。</li>
+          <li>执行生成的绑定 SQL，然后在每台设备输入同一个家庭同步码。同步码只在家人之间私下分享。</li>
+        </ol>
+        <form id="sync-generate">
+          <label>项目 URL
+            <input id="sync-project-url" type="url" placeholder="https://项目标识.supabase.co" autocomplete="off" spellcheck="false" required>
+          </label>
+          <label>Publishable Key
+            <input id="sync-public-key" type="text" placeholder="sb_publishable_…" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+          </label>
+          <button id="sync-generate-button" type="submit">生成家庭同步码</button>
+        </form>
+        <div class="sync-setup-result" id="sync-setup-result" hidden>
+          <label>绑定 SQL（在 Supabase SQL Editor 中执行）
+            <textarea id="sync-binding-sql" rows="3" readonly spellcheck="false"></textarea>
+          </label>
+          <label>家庭同步码（私下保存，用于连接其他设备）
+            <input id="sync-generated-code" readonly>
+          </label>
+        </div>
+      </details>
+    </details>
     <details class="device-note">
       <summary>给家长：在安卓上打开</summary>
       <p>如果有 GitHub Pages 网页链接，用安卓浏览器直接打开即可，不需要电脑开着。</p>
@@ -460,6 +523,7 @@
     const todayIndex = periods.findIndex(period => period.days.some(day => day.iso === today));
     let activeIndex = todayIndex >= 0 ? todayIndex : today < startLabel.dateTime ? 0 : periods.length - 1;
     const markedTasks = new Set();
+    const localMarks = new Set();
     const fixedTasks = period => period.weekend ? weekendTasks : dailyTasks;
     const totalTasks = periods.reduce((sum, period) => sum + fixedTasks(period).length, 0) + workWeeks.length * weekTarget;
     const checkAssignments = new WeakMap();
@@ -475,6 +539,7 @@
     const rewardAnnouncement = byId('reward-announcement');
     let rewardTimer;
     let pendingWeeklyMark;
+    let familySync;
 
     function showStorageNote(message) {
       storageNote.textContent = message;
@@ -493,6 +558,7 @@
       console.warn('Unable to read the checklist progress.', error);
       showStorageNote('无法读取此浏览器中保存的打卡记录。');
     }
+    for (const key of markedTasks) localMarks.add(key);
 
     function markedWorkdays(weekIndex, task) {
       return workWeeks[weekIndex].filter(period => markedTasks.has(taskKey(period, task)));
@@ -548,6 +614,8 @@
     }
 
     function saveProgress() {
+      localMarks.clear();
+      for (const key of markedTasks) localMarks.add(key);
       try {
         localStorage.setItem(storageKey, Array.from(markedTasks).join(','));
         showStorageNote('');
@@ -611,7 +679,7 @@
       if (completed) markedTasks.add(key);
       else markedTasks.delete(key);
       updateProgress();
-      saveProgress();
+      if (!familySync || !familySync.record(key, completed)) saveProgress();
       if (completed) celebrate(task, trigger);
       else clearReward();
     }
@@ -797,6 +865,44 @@
       event.currentTarget.setAttribute('aria-expanded', String(!overview.hidden));
     });
     byId('print-button').addEventListener('click', () => window.print());
+
+    if (window.location.protocol === 'https:') {
+      const syncStatus = byId('sync-status');
+      if (!window.isSecureContext || !window.crypto || !window.crypto.subtle) {
+        syncStatus.textContent = '当前浏览器不支持安全的家庭同步，仍可在本机打卡。';
+      } else {
+        syncStatus.textContent = '正在加载家庭同步…';
+        const syncScript = document.createElement('script');
+        syncScript.src = 'family-sync.js';
+        syncScript.addEventListener('load', () => {
+          if (typeof startFamilySync !== 'function') {
+            syncStatus.textContent = '家庭同步组件不可用，仍可在本机打卡。';
+            return;
+          }
+          const taskGroups = new Map();
+          for (const period of periods) {
+            for (const task of period.tasks) {
+              taskGroups.set(taskKey(period, task), task.weekly ? `${period.weekIndex}:${task.id}` : null);
+            }
+          }
+          familySync = startFamilySync({
+            plan: storageKey,
+            taskGroups,
+            weeklyGoal,
+            getLocalMarks: () => localMarks,
+            showMarks(marks) {
+              markedTasks.clear();
+              for (const key of marks) markedTasks.add(key);
+              updateProgress();
+            }
+          });
+        });
+        syncScript.addEventListener('error', () => {
+          syncStatus.textContent = '未能加载家庭同步，请刷新重试。本机打卡仍可使用。';
+        });
+        document.head.append(syncScript);
+      }
+    }
   </script>
 </body>
 </html>
