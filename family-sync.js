@@ -1,6 +1,6 @@
 'use strict';
 
-function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMarks }) {
+function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMarks, showNames }) {
   const byId = id => document.getElementById(id);
   const cacheKey = `${plan}:family-sync-v1`;
   const encoder = new TextEncoder();
@@ -12,6 +12,8 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
   const unhex = string => Uint8Array.from(string.match(/../g), byte => parseInt(byte, 16));
   const hash = text => window.crypto.subtle.digest('SHA-256', encoder.encode(text));
   const sameMarks = (left, right) => left.size === right.size && Array.from(left).every(key => right.has(key));
+  const sameNames = (left, right) => left === right ||
+    (left !== null && right !== null && left.every((name, index) => name === right[index]));
 
   const pane = byId('family-sync');
   const status = byId('sync-status');
@@ -54,6 +56,13 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
     const marks = new Set(value);
     if (marks.size !== value.length) throw new SyncError('共享记录格式有误，未覆盖任何记录。');
     return marks;
+  }
+
+  function validateNames(value) {
+    if (!Array.isArray(value) || value.length !== 2 || value.some(name => typeof name !== 'string' || name.length > 16)) {
+      throw new SyncError('共享显示名格式有误，未覆盖任何记录。', true);
+    }
+    return value.slice();
   }
 
   async function openRoom(code) {
@@ -112,7 +121,7 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
       throw new SyncError('同步空间返回了无效记录。', true);
     }
     if (record.revision === 0 && record.iv === null && record.payload === null) {
-      return { revision: 0, marks: new Set() };
+      return { revision: 0, marks: new Set(), names: null };
     }
     if (record.revision === 0 || typeof record.iv !== 'string' || !/^[0-9a-f]{24}$/.test(record.iv) ||
       typeof record.payload !== 'string' || record.payload.length < 32 || record.payload.length > 24000 ||
@@ -128,14 +137,23 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
     } catch (error) {
       throw new SyncError('共享记录无法解密，可能属于不同计划或已损坏。', true);
     }
-    return { revision: record.revision, marks: validateMarks(plain) };
+    if (Array.isArray(plain)) {
+      return { revision: record.revision, marks: validateMarks(plain), names: null };
+    }
+    if (!plain || plain.version !== 2) {
+      throw new SyncError('无法识别共享记录的版本，未覆盖任何记录。', true);
+    }
+    return { revision: record.revision, marks: validateMarks(plain.marks), names: validateNames(plain.names) };
   }
 
-  async function writeRoom(room, revision, marks) {
+  async function writeRoom(room, revision, marks, names) {
     const iv = window.crypto.getRandomValues(new Uint8Array(12));
+    const sorted = Array.from(marks).sort();
+    // Keep the original array format until a family explicitly saves display names.
+    const payload = names === null ? sorted : { version: 2, marks: sorted, names };
     const encrypted = await window.crypto.subtle.encrypt({
       name: 'AES-GCM', iv, additionalData: encoder.encode(`${room.binding}:${revision + 1}`)
-    }, room.key, encoder.encode(JSON.stringify(Array.from(marks).sort())));
+    }, room.key, encoder.encode(JSON.stringify(payload)));
     const saved = await rpc(room, 'write', { p_revision: revision, p_iv: hex(iv), p_payload: hex(encrypted) });
     if (typeof saved !== 'boolean') throw new SyncError('同步空间没有确认写入。');
     return saved;
@@ -170,7 +188,11 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
   function persist() {
     try {
       localStorage.setItem(cacheKey, JSON.stringify({
-        code: session.code, marks: Array.from(session.marks), pending: Array.from(session.pending)
+        code: session.code,
+        marks: Array.from(session.marks),
+        pending: Array.from(session.pending),
+        names: session.names,
+        pendingNames: session.pendingNames
       }));
       cacheFailed = false;
     } catch (error) {
@@ -178,8 +200,13 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
     }
   }
 
-  function showSharedMarks() {
+  function hasPendingChanges() {
+    return session.pending.size > 0 || session.pendingNames !== null;
+  }
+
+  function showSharedState() {
     showMarks(applyChanges(session.marks, session.pending).marks);
+    if (showNames) showNames(session.pendingNames || session.names);
   }
 
   async function syncNow() {
@@ -187,22 +214,26 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
     syncing = true;
     let skipped = 0;
     try {
-      if (session.pending.size) announce('正在同步打卡记录…');
+      if (hasPendingChanges()) announce('正在同步家庭记录…');
       if (!session.room) session.room = await openRoom(session.code);
       for (let attempt = 0; attempt < 4; attempt++) {
         const remote = await readRoom(session.room);
         const sent = new Map(session.pending);
+        const sentNames = session.pendingNames;
+        const names = sentNames === null ? remote.names : sentNames;
         const result = applyChanges(remote.marks, sent);
-        if (!sameMarks(remote.marks, result.marks) &&
-          !await writeRoom(session.room, remote.revision, result.marks)) continue;
+        if ((!sameMarks(remote.marks, result.marks) || !sameNames(remote.names, names)) &&
+          !await writeRoom(session.room, remote.revision, result.marks, names)) continue;
         skipped += result.skipped;
         session.marks = result.marks;
+        session.names = names;
         for (const [key, checked] of sent) {
           if (session.pending.get(key) === checked) session.pending.delete(key);
         }
+        if (session.pendingNames === sentNames) session.pendingNames = null;
         persist();
-        showSharedMarks();
-        if (!session.pending.size) {
+        showSharedState();
+        if (!hasPendingChanges()) {
           if (skipped) notice.textContent = `有 ${skipped} 次未加入共享记录：另一台设备已完成对应的每周目标。`;
           announce('家庭记录已同步。');
           return;
@@ -234,18 +265,18 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
         if (remote.revision > 0) {
           notice.textContent = '共享空间已有记录；本机的独立记录保留，没有自动合并。';
         } else if (existing.size) {
-          if (await writeRoom(room, 0, existing)) {
-            remote = { marks: existing };
+          if (await writeRoom(room, 0, existing, null)) {
+            remote = { marks: existing, names: null };
           } else {
             remote = await readRoom(room);
             notice.textContent = '另一台设备已建立共享记录；本机的独立记录仍保留。';
           }
         }
       }
-      session = { code, room, marks: remote.marks, pending: new Map() };
+      session = { code, room, marks: remote.marks, pending: new Map(), names: remote.names, pendingNames: null };
       autoPaused = false;
       persist();
-      showSharedMarks();
+      showSharedState();
       showControls();
       connectForm.reset();
       byId('sync-generated-code').value = '';
@@ -261,7 +292,7 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
   }
 
   function disconnect() {
-    if (syncing || session.pending.size) {
+    if (syncing || hasPendingChanges()) {
       announce('仍有正在同步或未同步的记录，请联网同步后再断开。');
       return;
     }
@@ -278,6 +309,7 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
     byId('sync-shared-code').hidden = true;
     notice.textContent = '';
     showMarks(getLocalMarks());
+    if (showNames) showNames(null);
     showControls();
     announce('已断开本机同步，当前显示本机的独立记录。');
   }
@@ -328,6 +360,7 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
   document.addEventListener('visibilitychange', syncAutomatically);
   setInterval(syncAutomatically, 15000);
 
+  const cachedNames = value => value === null || value === undefined ? null : validateNames(value);
   try {
     const stored = localStorage.getItem(cacheKey);
     if (stored) {
@@ -337,8 +370,15 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
           !taskGroups.has(pair[0]) || typeof pair[1] !== 'boolean')) {
         throw new SyncError('本机的同步设置格式有误。');
       }
-      session = { code: saved.code, room: null, marks: validateMarks(saved.marks), pending: new Map(saved.pending) };
-      showSharedMarks();
+      session = {
+        code: saved.code,
+        room: null,
+        marks: validateMarks(saved.marks),
+        pending: new Map(saved.pending),
+        names: cachedNames(saved.names),
+        pendingNames: cachedNames(saved.pendingNames)
+      };
+      showSharedState();
       pane.open = true;
       announce('已加载本机的共享记录，正在检查更新…');
       syncNow();
@@ -350,14 +390,24 @@ function startFamilySync({ plan, taskGroups, weeklyGoal, getLocalMarks, showMark
   }
   showControls();
 
+  function queueChanges() {
+    persist();
+    announce(autoPaused ? '改动已留在本机，请检查连接后点「立即同步」。' : '改动已记录，等待家庭同步。');
+    syncAutomatically();
+    return true;
+  }
+
   return {
     record(key, checked) {
       if (!session) return false;
       session.pending.set(key, checked);
-      persist();
-      announce(autoPaused ? '打卡已在本机保留，请检查连接后点「立即同步」。' : '打卡已记录，等待同步。');
-      syncAutomatically();
-      return true;
+      return queueChanges();
+    },
+    recordNames(names) {
+      if (!session) return false;
+      session.pendingNames = validateNames(names);
+      if (showNames) showNames(session.pendingNames);
+      return queueChanges();
     }
   };
 }

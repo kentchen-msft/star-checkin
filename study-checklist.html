@@ -460,7 +460,7 @@
       </details>
       <details class="settings-card">
         <summary>设置孩子显示名</summary>
-        <p>显示名只保存在当前浏览器，不会公开或随家庭同步。留空可恢复默认名称。</p>
+        <p>未连接时，显示名只保存在当前浏览器。连接家庭同步后，点保存会加密同步给同一码的设备；已有的本机名字不会自动上传。留空可恢复默认名称。</p>
         <form id="plan-name-form">
           <label>计划一（数学计算 · 写字）
             <input id="plan-1-input" maxlength="16" autocomplete="off" placeholder="计划一">
@@ -649,17 +649,19 @@
 
     const planNameKey = 'star-checkin:plan-display-names-v1';
     const nameStatus = byId('plan-name-status');
-    let displayNames = ['', ''];
+    const nameInputs = plans.map(plan => byId(`plan-${plan.id}-input`));
+    let localPlanNames = ['', ''];
     try {
       const savedNames = localStorage.getItem(planNameKey);
       if (savedNames !== null) {
         const values = JSON.parse(savedNames);
         if (!validDisplayNames(values)) throw new Error('Invalid display names.');
-        displayNames = values;
+        localPlanNames = values;
       }
     } catch (error) {
       nameStatus.textContent = '无法读取本机的显示名，已显示默认名称。';
     }
+    let displayNames = localPlanNames.slice();
 
     function validDisplayNames(values) {
       return Array.isArray(values) && values.length === plans.length &&
@@ -674,6 +676,16 @@
         byId(`plan-${plan.id}`).setAttribute('aria-pressed', String(current));
         if (current) byId('current-plan').textContent = name;
       });
+    }
+
+    function showPlanNames(names) {
+      const next = names === null ? localPlanNames : names;
+      if (displayNames.every((name, index) => name === next[index])) return;
+      nameInputs.forEach((input, index) => {
+        if (input.value.trim() === displayNames[index]) input.value = next[index];
+      });
+      displayNames = next.slice();
+      renderPlanNames();
     }
 
     function markedWorkdays(weekIndex, task) {
@@ -1106,7 +1118,7 @@
       picker.append(option);
     });
     plans.forEach((plan, index) => {
-      byId(`plan-${plan.id}-input`).value = displayNames[index];
+      nameInputs[index].value = displayNames[index];
       byId(`plan-${plan.id}`).addEventListener('click', () => {
         if (activePlan === plan) return;
         activePlan = plan;
@@ -1118,9 +1130,14 @@
     });
     byId('plan-name-form').addEventListener('submit', event => {
       event.preventDefault();
-      const names = plans.map(plan => byId(`plan-${plan.id}-input`).value.trim());
+      const names = nameInputs.map(input => input.value.trim());
       if (!validDisplayNames(names)) {
         nameStatus.textContent = '每个显示名最多 16 个字符。';
+        return;
+      }
+      if (familySync && familySync.recordNames(names)) {
+        nameInputs.forEach((input, index) => { input.value = names[index]; });
+        nameStatus.textContent = '显示名已加入家庭同步。同步状态见「家庭同步」。';
         return;
       }
       try {
@@ -1129,8 +1146,9 @@
         nameStatus.textContent = '显示名未能保存，请检查浏览器设置。';
         return;
       }
-      displayNames = names;
-      renderPlanNames();
+      localPlanNames = names;
+      showPlanNames(null);
+      nameInputs.forEach((input, index) => { input.value = names[index]; });
       nameStatus.textContent = '已保存，仅在这个浏览器中显示。';
     });
     renderPlanNames();
@@ -1166,7 +1184,7 @@
       } else {
         syncStatus.textContent = '正在加载家庭同步…';
         const syncScript = document.createElement('script');
-        syncScript.src = 'family-sync.js';
+        syncScript.src = 'family-sync.js?v=2';
         syncScript.addEventListener('load', () => {
           if (typeof startFamilySync !== 'function') {
             syncStatus.textContent = '家庭同步组件不可用，仍可在本机打卡。';
@@ -1177,6 +1195,7 @@
             taskGroups,
             weeklyGoal,
             getLocalMarks: () => localMarks,
+            showNames: showPlanNames,
             showMarks(marks) {
               markedTasks.clear();
               for (const key of marks) markedTasks.add(key);
