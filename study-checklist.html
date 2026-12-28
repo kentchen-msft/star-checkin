@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#352169">
+  <title>星星打卡 · 学习打卡表</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.5 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      color: #281b47;
+      background: #f7f4fc;
+      --purple: #5835ac;
+      --muted: #625573;
+      --line: #e1d9ee;
+      --weekend: #764824;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 860px; margin: 0 auto; padding: clamp(12px, 3vw, 28px); }
+    [hidden] { display: none !important; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .heading {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px;
+      padding: clamp(16px, 4vw, 32px);
+      border-radius: 24px;
+      background: radial-gradient(ellipse at 86% 15%, #6644bb, transparent 65%), #352169;
+      color: #fff;
+      box-shadow: 0 8px 22px #35216920;
+    }
+    .eyebrow { margin: 0 0 4px; color: #e8deff; font-size: .79rem; font-weight: 700; letter-spacing: .14em; }
+    h1 { margin: 0; font-size: clamp(1.95rem, 5vw, 3rem); line-height: 1.15; }
+    .date-range { margin: 8px 0 0; font-size: .85rem; }
+    time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .star-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #ffe392;
+      color: #482878;
+      font-size: .9rem;
+      font-weight: 800;
+    }
+    .hero-art { display: block; width: clamp(76px, 22vw, 166px); height: auto; }
+    button, select {
+      min-height: 46px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: white;
+      color: #3a226f;
+      font: inherit;
+      font-weight: 700;
+    }
+    button { cursor: pointer; }
+    button:disabled { color: #83788e; background: #f0edf5; cursor: default; }
+    :focus-visible { outline: 3px solid #673dc1; outline-offset: 2px; }
+    .screen-panel { margin-top: 14px; }
+    .calendar {
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr) 46px;
+      gap: 8px;
+      align-items: center;
+    }
+    .calendar button { padding: 0; font-size: 1.75rem; line-height: 1; }
+    .calendar select { width: 100%; }
+    .mission {
+      margin-top: 12px;
+      padding: clamp(14px, 3vw, 22px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #fff;
+    }
+    .mission-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+    .mission h2 { margin: 0; font-size: clamp(1.2rem, 3.5vw, 1.55rem); }
+    .today-score { color: var(--purple); font-weight: 800; }
+    .mission p { margin: 3px 0 6px; color: var(--muted); font-size: .9rem; }
+    .mission progress { display: block; width: 100%; height: 10px; margin: 8px 0 14px; accent-color: var(--purple); }
+    .weekly-mission { background: #faf7ff; }
+    .weekly-mission p { margin-bottom: 12px; }
+    .task-list { display: grid; gap: 8px; }
+    .task-card {
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      min-height: 62px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fcfaff;
+      cursor: pointer;
+    }
+    .task-card.is-done { border-color: #c4e5d1; background: #f0fbf3; }
+    .task-card.is-locked { background: #f3f0f7; cursor: default; }
+    .task-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-size: 1.25rem; }
+    .task-title, .task-hint { display: block; }
+    .task-title { color: #281b47; font-weight: 800; }
+    .task-hint { color: var(--muted); font-size: .77rem; }
+    .is-done .task-hint { color: #236748; font-weight: 700; }
+    .bottom-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .bottom-tools button { font-size: .87rem; }
+    .device-note { margin: 8px 0; color: var(--muted); font-size: .78rem; }
+    @media (min-width: 640px) { .task-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (hover: hover) {
+      button:not(:disabled):hover, select:hover { border-color: #a18acb; }
+      .task-card:hover { border-color: #a18acb; }
+    }
+    @media (max-width: 360px) {
+      .hero-art { width: 64px; }
+      .date-range { font-size: .78rem; }
+      .calendar { gap: 5px; }
+      .calendar select { padding-inline: 8px; font-size: .91rem; }
+    }
+    .guide {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 18px;
+      margin: 16px 0 10px;
+      font-size: .87rem;
+      color: var(--muted);
+    }
+    .guide p { margin: 0; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: white; }
+    table { width: 100%; min-width: 510px; border-collapse: collapse; table-layout: fixed; font-size: .875rem; }
+    .date-column { width: 16%; }
+    th, td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; }
+    th:last-child, td:last-child { border-right: 0; }
+    tbody:last-child tr:last-child > * { border-bottom: 0; }
+    thead th { background: #f0eafa; padding: 8px 3px; }
+    .group { font-size: .82rem; color: var(--purple); }
+    thead .weekly-heading { background: #e8efff; color: #2d4886; }
+    thead .weekend-heading { background: #faeedf; color: var(--weekend); }
+    tbody th { height: 38px; padding: 5px 3px; }
+    tbody + tbody tr:first-child > * { border-top: 2px solid #bbaad4; }
+    .day-name { display: inline-block; margin-inline-start: .35em; font-size: .82em; font-weight: 400; color: var(--muted); }
+    .weekend th, .weekend td { background: #fffbf4; }
+    .weekend th, .weekend .day-name { color: var(--weekend); }
+    td { padding: 0; }
+    td.inactive { background: #f4f2f7; color: #6f647c; }
+    .weekend-continuation > td:last-child { border-right: 1px solid var(--line); }
+    .check-cell { display: grid; min-height: 38px; place-items: center; cursor: pointer; }
+    .check-cell:hover { background: #f1eafa; }
+    .weekly-overview-cell { position: relative; background: #faf8ff; }
+    .weekly-slots { position: absolute; inset: 0; display: grid; grid-auto-rows: minmax(0, 1fr); }
+    .weekly-slots .check-cell { position: relative; min-height: 0; }
+    .weekly-slot-date {
+      position: absolute;
+      inset: calc(50% + 10px) 0 auto;
+      color: var(--muted);
+      font-size: .69rem;
+      pointer-events: none;
+    }
+    .weekly-date-dialog {
+      width: min(360px, calc(100% - 24px));
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      color: #281b47;
+      box-shadow: 0 12px 40px #281b4744;
+    }
+    .weekly-date-dialog::backdrop { background: #281b4766; }
+    .weekly-date-dialog h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    .weekly-date-dialog select { width: 100%; }
+    .weekly-date-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .weekly-date-actions button[value="confirm"] { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .task-check {
+      appearance: none;
+      display: grid;
+      place-content: center;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      border: 1.5px solid #8a77a3;
+      border-radius: 4px;
+      background: white;
+      color: white;
+      cursor: pointer;
+    }
+    .task-check:checked { border-color: var(--purple); background: var(--purple); }
+    .task-check:disabled { border-style: dashed; cursor: default; opacity: .55; }
+    .task-check:checked::before {
+      content: "";
+      width: 4px;
+      height: 8px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: translateY(-1px) rotate(45deg);
+    }
+    .task-card .task-check { width: 32px; height: 32px; border-radius: 11px; }
+    .task-card .task-check:checked { border-color: #24754f; background: #24754f; }
+    .task-card .task-check:checked::before { width: 6px; height: 11px; border-width: 0 3px 3px 0; }
+    .footnote, .storage-note { margin: 9px 0 0; color: var(--muted); font-size: .8rem; }
+    .storage-note { color: #834716; }
+    .reward-layer { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+    .starburst { position: absolute; }
+    .starburst::before {
+      content: "";
+      position: absolute;
+      inset: -22px;
+      border: 3px solid #ffd964;
+      border-radius: 50%;
+      animation: orbit-ring 720ms ease-out both;
+    }
+    .burst-core, .spark {
+      position: absolute;
+      line-height: 1;
+      text-shadow: 0 1px 2px #27184e48;
+    }
+    .burst-core { color: #ffc942; font-size: 54px; animation: star-lift 950ms ease-out both; }
+    .spark { color: var(--spark-color); font-size: var(--spark-size); animation: spark-fly 850ms cubic-bezier(.14, .8, .3, 1) both; }
+    @keyframes orbit-ring {
+      from { opacity: .9; transform: scale(.65); }
+      to { opacity: 0; transform: scale(4); }
+    }
+    @keyframes star-lift {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.25) rotate(-30deg); }
+      24% { opacity: 1; transform: translate(-50%, -92%) scale(1.25) rotate(12deg); }
+      65% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -210%) scale(.8) rotate(32deg); }
+    }
+    @keyframes spark-fly {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+      20%, 62% { opacity: 1; }
+      100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--spin)) scale(.5); }
+    }
+    .reward-toast {
+      position: fixed;
+      z-index: 3;
+      left: 50%;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      width: min(420px, calc(100% - 24px));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border: 1px solid #f4d681;
+      border-radius: 16px;
+      background: #fff6da;
+      color: #3f2465;
+      box-shadow: 0 10px 35px #2b184c30;
+      pointer-events: none;
+    }
+    .reward-star { flex: none; color: #a65b15; font-size: 1.8rem; }
+    .reward-toast strong { display: block; }
+    .reward-toast p { margin: 2px 0 0; }
+    @media (prefers-reduced-motion: reduce) {
+      .starburst::before, .burst-core, .spark { animation: none; }
+    }
+    @media (forced-colors: active) {
+      .task-check { appearance: auto; }
+      .task-check::before { display: none; }
+    }
+    @page { size: A4 portrait; margin: 12mm; }
+    @media print {
+      :root { background: white; color: #111; }
+      main { max-width: none; padding: 0; }
+      .heading { display: block; padding: 0; border: 0; background: none; color: #111; box-shadow: none; }
+      h1 { font-size: 20pt; }
+      .date-range { margin-top: 1mm; font-size: 10.5pt; }
+      .eyebrow, .hero-art, .star-counter, .screen-panel, .bottom-tools, .device-note,
+      .overview-score, .overview-interaction, .weekly-slot-date, .weekly-date-dialog,
+      .storage-note, .reward-layer, .reward-toast { display: none !important; }
+      #overview[hidden] { display: block !important; }
+      .guide { margin: 3mm 0 2mm; font-size: 9pt; }
+      .table-wrap { overflow: visible; border: 0; border-radius: 0; }
+      table { min-width: 0; font-size: 9.5pt; }
+      .date-column { width: 13%; }
+      th, td,
+      th:last-child, td:last-child, .weekend-continuation > td:last-child, tbody:last-child tr:last-child > * {
+        border: .25mm solid #a5b0aa;
+      }
+      thead th { padding: 1mm .5mm; }
+      tbody th, tbody td { height: 6.3mm; padding: 0 .5mm; }
+      tbody + tbody tr:first-child > * { border-top: .5mm solid #677d73; }
+      tr { break-inside: avoid; }
+      .check-cell { min-height: 0; }
+      .task-check, .task-check:checked { width: 4mm; height: 4mm; border: .25mm solid #33493f; border-radius: .6mm; background: white; color: #111; }
+      .footnote { margin-top: 2mm; font-size: 8.5pt; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="heading">
+      <div>
+        <p class="eyebrow">学习星球 · 收集我的小星星</p>
+        <h1>星星打卡</h1>
+        <p class="date-range"><time datetime="2026-12-28">2026/12/28</time> — <time datetime="2027-01-29">2027/1/29</time></p>
+        <div class="star-counter"><span aria-hidden="true">★</span> 累计 <span id="star-total">0 颗星</span></div>
+      </div>
+      <svg class="hero-art" viewBox="0 0 170 138" width="170" height="138" aria-hidden="true" focusable="false">
+        <circle cx="91" cy="67" r="49" fill="#9273e5" opacity=".42"/>
+        <ellipse cx="88" cy="75" rx="73" ry="26" transform="rotate(-26 88 75)" fill="none" stroke="#cdb9ff" stroke-width="2" stroke-dasharray="5 7"/>
+        <path d="m25 40 3-8 3 8 8 3-8 3-3 8-3-8-8-3zm112-17 3-7 3 7 7 3-7 3-3 7-3-7-7-3zm4 78 2-5 2 5 5 2-5 2-2 5-2-5-5-2z" fill="#ffe089"/>
+        <circle cx="45" cy="114" r="3" fill="#f1dbff"/><circle cx="113" cy="115" r="2" fill="#ffe089"/>
+        <g transform="rotate(32 88 69)">
+          <path d="M78 97c-2 13 2 22 10 28 8-6 12-15 10-28z" fill="#ff9e63"/>
+          <path d="M84 98c-1 8 1 12 4 16 3-4 5-8 4-16z" fill="#ffe381"/>
+          <path d="M72 68C60 72 57 85 59 100l18-9m27-23c12 4 15 17 13 32l-18-9" fill="#f9c66b" stroke="#3a246f" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M88 23C73 35 66 55 69 75c1 9 4 16 9 22h20c5-6 8-13 9-22 3-20-4-40-19-52z" fill="#faf5ff" stroke="#3a246f" stroke-width="3"/>
+          <path d="M88 23c-8 6-14 15-17 26h34c-3-11-9-20-17-26z" fill="#ffa5b4" stroke="#3a246f" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="88" cy="65" r="10" fill="#a4e7fd" stroke="#3a246f" stroke-width="3"/>
+          <path d="M84 63q3-4 6-3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </header>
+    <section class="screen-panel" aria-labelledby="mission-title">
+      <div class="calendar">
+        <button type="button" id="prev-period" aria-label="上一个打卡日">‹</button>
+        <select id="period-picker" aria-label="选择打卡日期"></select>
+        <button type="button" id="next-period" aria-label="下一个打卡日">›</button>
+      </div>
+      <div class="mission">
+        <div class="mission-header">
+          <h2 id="mission-title">每日任务</h2>
+          <span class="today-score" id="day-score"></span>
+        </div>
+        <p id="mission-guide">完成一项，就点亮一颗星！</p>
+        <progress id="day-progress" value="0" aria-label="这组任务的完成进度"></progress>
+        <div class="task-list" id="task-list"></div>
+      </div>
+      <section class="mission weekly-mission" id="weekly-mission" aria-labelledby="weekly-title" hidden>
+        <div class="mission-header">
+          <h2 id="weekly-title">本周挑战</h2>
+          <span class="today-score" id="weekly-score"></span>
+        </div>
+        <p>周一到周五，每项任选 3 天完成，不用每天都做。</p>
+        <div class="task-list" id="weekly-task-list"></div>
+      </section>
+    </section>
+    <p class="storage-note" id="storage-note" role="status" hidden></p>
+    <div class="bottom-tools">
+      <button type="button" id="overview-button" aria-controls="overview" aria-expanded="false">查看总表</button>
+      <button type="button" id="print-button">打印总表</button>
+    </div>
+    <p class="device-note">打卡记录保存在当前浏览器，不会跨设备同步。</p>
+    <details class="device-note">
+      <summary>给家长：在安卓上打开</summary>
+      <p>如果有 GitHub Pages 网页链接，用安卓浏览器直接打开即可，不需要电脑开着。</p>
+      <p>使用局域网版时，电脑和安卓连同一个可信 Wi-Fi。电脑双击 <code>StudyChecklistServer.exe</code> 并选择 Wi-Fi 对应的序号，然后用安卓浏览器打开窗口显示的网址。使用时保持电脑窗口开启，并用同一个网址继续打卡。</p>
+    </details>
+    <noscript><p>请启用 JavaScript 以显示每日打卡任务。</p></noscript>
+    <section id="overview" aria-label="学习打卡总表" hidden>
+      <div class="guide">
+        <p id="instructions">「—」表示当天不安排。合并格中的三个框记录本周完成次数。<span class="overview-interaction">勾选新的一次时，请选择完成日期。</span></p>
+        <p class="overview-score" id="overview-score"></p>
+      </div>
+      <div class="table-wrap">
+        <table id="checklist" aria-label="每日学习任务" aria-describedby="instructions calendar-rule">
+          <colgroup><col class="date-column"></colgroup>
+          <colgroup span="3"></colgroup>
+          <colgroup span="3"></colgroup>
+          <colgroup span="3"></colgroup>
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2">日期</th>
+              <th scope="colgroup" colspan="3" class="group">工作日每天</th>
+              <th scope="colgroup" colspan="3" class="group weekly-heading">工作日每周各 3 次</th>
+              <th scope="colgroup" colspan="3" class="group weekend-heading">双休日（两天共用）</th>
+            </tr>
+            <tr id="task-headings"></tr>
+          </thead>
+        </table>
+      </div>
+      <p class="footnote" id="calendar-rule">JF、阅读理解和写字每项每周任选 3 个工作日。周六、周日共用一组复习卷。按星期安排，不另调整节假日与调休。</p>
+    </section>
+  </main>
+  <dialog class="weekly-date-dialog" id="weekly-date-dialog" aria-labelledby="weekly-date-title">
+    <form method="dialog">
+      <h2 id="weekly-date-title">选择完成日期</h2>
+      <select id="weekly-date-picker" aria-label="完成日期" autofocus></select>
+      <div class="weekly-date-actions">
+        <button type="submit" value="cancel">取消</button>
+        <button type="submit" value="confirm">确认打卡</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="reward-layer" id="reward-layer" aria-hidden="true"></div>
+  <div class="reward-toast" id="reward-toast" aria-hidden="true" hidden>
+    <span class="reward-star">★</span>
+    <div><strong id="reward-title"></strong><p id="reward-text"></p></div>
+  </div>
+  <p class="sr-only" id="reward-announcement" role="status"></p>
+  <script>
+    const byId = id => document.getElementById(id);
+    const taskCatalog = [
+      { id: 'homework', name: '学校作业', icon: '✏️', tint: '#f2e6ff', cheer: '一笔一画写下来，你把作业认真做完啦！' },
+      { id: 'math', name: '数学计算', icon: '🔢', tint: '#e3eeff', cheer: '数字小能手，你的计算越来越熟练了！' },
+      { id: 'xueersi', name: '学而思阅读', icon: '📚', tint: '#def6ee', cheer: '读完一本书或一篇文章，就多发现了一点新世界！' },
+      { id: 'jf', name: 'JF', icon: '🚀', tint: '#ffeadf', cheer: '你又完成了一项挑战！给坚持的你点个赞。', weekly: true },
+      { id: 'reading', name: '阅读理解', icon: '🔍', tint: '#fff1cd', cheer: '读懂文字里的线索，真像个小小侦探！', weekly: true },
+      { id: 'writing', name: '写字', icon: '🖊️', tint: '#e5e5ff', cheer: '一笔一画写得真认真，你的字又进步啦！', weekly: true },
+      { id: 'chinese-paper', name: '语文复习卷', icon: '📝', tint: '#ffe8ec', cheer: '字词和句子都练过了，你的努力看得见！', weekend: true },
+      { id: 'math-paper', name: '数学复习卷', icon: '🧮', tint: '#e4edff', cheer: '一道一道把题解出来，这份耐心真了不起！', weekend: true },
+      { id: 'english-paper', name: '英语复习卷', icon: '🔤', tint: '#efe7ff', cheer: 'Well done！你又向英语小达人迈了一步。', weekend: true }
+    ];
+    const weekdayTasks = taskCatalog.filter(task => !task.weekend);
+    const dailyTasks = weekdayTasks.filter(task => !task.weekly);
+    const weeklyTasks = weekdayTasks.filter(task => task.weekly);
+    const weekendTasks = taskCatalog.filter(task => task.weekend);
+    const weeklyGoal = 3;
+    const weekTarget = weeklyTasks.length * weeklyGoal;
+    const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const [startLabel, endLabel] = Array.from(document.querySelectorAll('.date-range time'));
+    const startDay = new Date(`${startLabel.dateTime}T00:00:00Z`);
+    const endDay = new Date(`${endLabel.dateTime}T00:00:00Z`);
+    const storageKey = `study-checklist:${startLabel.dateTime}:${endLabel.dateTime}`;
+    const periods = [];
+    const workWeeks = [];
+    for (const date = new Date(startDay); date <= endDay; date.setUTCDate(date.getUTCDate() + 1)) {
+      const day = {
+        iso: date.toISOString().slice(0, 10),
+        month: date.getUTCMonth() + 1,
+        number: date.getUTCDate(),
+        weekday: date.getUTCDay()
+      };
+      if (workWeeks.length === 0 || day.weekday === 1) workWeeks.push([]);
+      const weekIndex = workWeeks.length - 1;
+      const previous = periods[periods.length - 1];
+      if (day.weekday === 0 && previous) {
+        previous.days.push(day);
+      } else {
+        const weekend = day.weekday === 6 || day.weekday === 0;
+        const period = { days: [day], weekend, weekIndex, tasks: weekend ? weekendTasks : weekdayTasks };
+        periods.push(period);
+        if (!weekend) workWeeks[weekIndex].push(period);
+      }
+    }
+
+    const taskKey = (period, task) => `${period.days[0].iso}:${task.id}`;
+    const fullDate = day => `${day.month}月${day.number}日`;
+    function periodLabel(period) {
+      const [first, second] = period.days;
+      return second
+        ? `${fullDate(first)}–${second.month === first.month ? `${second.number}日` : fullDate(second)} 周末`
+        : `${fullDate(first)} ${weekDays[first.weekday]}`;
+    }
+
+    const now = new Date();
+    const twoDigits = number => String(number).padStart(2, '0');
+    const today = `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
+    const todayIndex = periods.findIndex(period => period.days.some(day => day.iso === today));
+    let activeIndex = todayIndex >= 0 ? todayIndex : today < startLabel.dateTime ? 0 : periods.length - 1;
+    const markedTasks = new Set();
+    const fixedTasks = period => period.weekend ? weekendTasks : dailyTasks;
+    const totalTasks = periods.reduce((sum, period) => sum + fixedTasks(period).length, 0) + workWeeks.length * weekTarget;
+    const checkAssignments = new WeakMap();
+    const weeklyOverviewGroups = [];
+    const picker = byId('period-picker');
+    const checks = byId('task-list');
+    const checklist = byId('checklist');
+    const weeklyDateDialog = byId('weekly-date-dialog');
+    const weeklyDatePicker = byId('weekly-date-picker');
+    const storageNote = byId('storage-note');
+    const rewardLayer = byId('reward-layer');
+    const rewardToast = byId('reward-toast');
+    const rewardAnnouncement = byId('reward-announcement');
+    let rewardTimer;
+    let pendingWeeklyMark;
+
+    function showStorageNote(message) {
+      storageNote.textContent = message;
+      storageNote.hidden = !message;
+    }
+
+    try {
+      const saved = new Set((localStorage.getItem(storageKey) || '').split(','));
+      for (const period of periods) {
+        for (const task of period.tasks) {
+          // Fold earlier Sunday-only checks into the shared weekend task.
+          if (period.days.some(day => saved.has(`${day.iso}:${task.id}`))) markedTasks.add(taskKey(period, task));
+        }
+      }
+    } catch (error) {
+      console.warn('Unable to read the checklist progress.', error);
+      showStorageNote('无法读取此浏览器中保存的打卡记录。');
+    }
+
+    function markedWorkdays(weekIndex, task) {
+      return workWeeks[weekIndex].filter(period => markedTasks.has(taskKey(period, task)));
+    }
+
+    function weeklyCount(weekIndex, task) {
+      return markedWorkdays(weekIndex, task).length;
+    }
+
+    function weeklyScore(weekIndex) {
+      return weeklyTasks.reduce((sum, task) => sum + Math.min(weeklyGoal, weeklyCount(weekIndex, task)), 0);
+    }
+
+    function updateProgress() {
+      for (const box of Array.from(document.querySelectorAll('.dated-check'))) {
+        const { period, task } = checkAssignments.get(box);
+        const count = task.weekly ? weeklyCount(period.weekIndex, task) : 0;
+        box.checked = markedTasks.has(box.value);
+        box.disabled = !box.checked && task.weekly === true && count >= weeklyGoal;
+        const card = box.closest('.task-card');
+        if (card) {
+          card.classList.toggle('is-done', box.checked);
+          card.classList.toggle('is-locked', box.disabled);
+          const state = box.checked ? '已点亮' : box.disabled ? '本周已达标' : '完成后点一下';
+          card.querySelector('.task-hint').textContent = task.weekly ? `${Math.min(count, weeklyGoal)} / ${weeklyGoal} 次 · ${state}` : state;
+        }
+      }
+      for (const { cell, weekIndex, task, slots } of weeklyOverviewGroups) {
+        const markedDays = markedWorkdays(weekIndex, task);
+        cell.title = markedDays.length > weeklyGoal ? '本周还有旧的打卡记录，可切换日期查看。' : '';
+        slots.forEach(({ box, dateLabel }, index) => {
+          const mark = markedDays[index];
+          box.checked = Boolean(mark);
+          dateLabel.textContent = mark ? `${mark.days[0].month}/${mark.days[0].number}` : '';
+          const dateText = mark ? `，${periodLabel(mark)}已打卡` : '，选择完成日期';
+          box.setAttribute('aria-label', `第 ${weekIndex + 1} 周 ${task.name} 第 ${index + 1} 次${dateText}`);
+        });
+      }
+      const period = periods[activeIndex];
+      const selectedTasks = fixedTasks(period);
+      const done = selectedTasks.filter(task => markedTasks.has(taskKey(period, task))).length;
+      byId('day-progress').max = selectedTasks.length;
+      byId('day-progress').value = done;
+      byId('day-score').textContent = `${done} / ${selectedTasks.length} 颗星`;
+      byId('weekly-score').textContent = `${weeklyScore(period.weekIndex)} / ${weekTarget} 次`;
+      byId('star-total').textContent = `${markedTasks.size} 颗星`;
+      const fixedDone = periods.reduce((sum, entry) => sum + fixedTasks(entry).filter(task => markedTasks.has(taskKey(entry, task))).length, 0);
+      const weeklyDone = workWeeks.reduce((sum, _, index) => sum + weeklyScore(index), 0);
+      byId('overview-score').textContent = `计划进度 ${fixedDone + weeklyDone} / ${totalTasks} 项`;
+      byId('mission-guide').textContent = done === selectedTasks.length
+        ? '太棒了，固定任务的星星都点亮啦！'
+        : period.days.length === 2 ? '周六、周日一起收集这三颗星，每科只点一次。' : '完成一项，就点亮一颗星！';
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(storageKey, Array.from(markedTasks).join(','));
+        showStorageNote('');
+      } catch (error) {
+        console.warn('Unable to save the checklist progress.', error);
+        showStorageNote('当前浏览器无法保存记录。请在关闭前打印留存，或用同一 Wi-Fi 的网页地址打开。');
+      }
+    }
+
+    function clearReward() {
+      clearTimeout(rewardTimer);
+      rewardToast.hidden = true;
+      rewardAnnouncement.textContent = '';
+      rewardLayer.replaceChildren();
+    }
+
+    function celebrate(task, trigger) {
+      clearReward();
+      const title = `+1 颗星 · ${task.name}完成啦！`;
+      byId('reward-title').textContent = title;
+      byId('reward-text').textContent = task.cheer;
+      rewardAnnouncement.textContent = `${title}${task.cheer}`;
+      rewardToast.hidden = false;
+      rewardTimer = setTimeout(clearReward, 5200);
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const rect = trigger.getBoundingClientRect();
+      const burst = document.createElement('div');
+      burst.className = 'starburst';
+      burst.style.left = `${rect.left + rect.width / 2}px`;
+      burst.style.top = `${rect.top + rect.height / 2}px`;
+      const core = document.createElement('span');
+      core.className = 'burst-core';
+      core.textContent = '★';
+      burst.append(core);
+      const colors = ['#ffc843', '#ae79ff', '#f78db5', '#57cdb3', '#72b5ff'];
+      for (let index = 0; index < 18; index++) {
+        const ray = document.createElement('span');
+        const angle = index * Math.PI / 9;
+        const distance = 62 + (index % 4) * 21;
+        ray.className = 'spark';
+        ray.textContent = index % 3 === 0 ? '★' : '✦';
+        ray.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
+        ray.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
+        ray.style.setProperty('--spin', `${(index % 2 ? 1 : -1) * (100 + index * 10)}deg`);
+        ray.style.setProperty('--spark-color', colors[index % colors.length]);
+        ray.style.setProperty('--spark-size', `${15 + (index % 3) * 6}px`);
+        burst.append(ray);
+      }
+      rewardLayer.append(burst);
+      setTimeout(() => burst.remove(), 1000);
+    }
+
+    function setTaskCompletion(period, task, completed, trigger) {
+      const key = taskKey(period, task);
+      if (completed && !markedTasks.has(key) && task.weekly && weeklyCount(period.weekIndex, task) >= weeklyGoal) {
+        updateProgress();
+        rewardAnnouncement.textContent = `${task.name}本周已经完成 ${weeklyGoal} 次啦！`;
+        return;
+      }
+      if (completed) markedTasks.add(key);
+      else markedTasks.delete(key);
+      updateProgress();
+      saveProgress();
+      if (completed) celebrate(task, trigger);
+      else clearReward();
+    }
+
+    function makeCheck(period, task) {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'task-check dated-check';
+      box.value = taskKey(period, task);
+      checkAssignments.set(box, { period, task });
+      box.setAttribute('aria-label', `${periodLabel(period)} ${task.name}`);
+      box.addEventListener('change', () => {
+        setTaskCompletion(period, task, box.checked, box);
+      });
+      return box;
+    }
+
+    function showPeriod(index) {
+      activeIndex = index;
+      const period = periods[index];
+      picker.value = String(index);
+      byId('prev-period').disabled = index === 0;
+      byId('next-period').disabled = index === periods.length - 1;
+      byId('mission-title').textContent = period.weekend ? '周末小挑战' : index === todayIndex ? '今天的固定任务' : '每天的固定任务';
+      byId('weekly-mission').hidden = period.weekend;
+      const cards = [];
+      const weeklyCards = [];
+      for (const task of period.tasks) {
+        const card = document.createElement('label');
+        card.className = 'task-card';
+        const icon = document.createElement('span');
+        icon.className = 'task-icon';
+        icon.style.backgroundColor = task.tint;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = task.icon;
+        const copy = document.createElement('span');
+        const title = document.createElement('span');
+        title.className = 'task-title';
+        title.textContent = task.name;
+        const hint = document.createElement('span');
+        hint.className = 'task-hint';
+        hint.id = `task-status-${task.id}`;
+        const box = makeCheck(period, task);
+        box.setAttribute('aria-describedby', hint.id);
+        copy.append(title, hint);
+        card.append(icon, copy, box);
+        (task.weekly ? weeklyCards : cards).push(card);
+      }
+      checks.replaceChildren(...cards);
+      byId('weekly-task-list').replaceChildren(...weeklyCards);
+      updateProgress();
+    }
+
+    function chooseWeeklyDate(weekIndex, task, trigger) {
+      const available = workWeeks[weekIndex].filter(period => !markedTasks.has(taskKey(period, task)));
+      const preferred = available.includes(periods[activeIndex]) ? periods[activeIndex]
+        : available.find(period => period.days[0].iso === today) || available[0];
+      const options = available.map(period => {
+        const option = document.createElement('option');
+        option.value = period.days[0].iso;
+        option.textContent = periodLabel(period);
+        return option;
+      });
+      weeklyDatePicker.replaceChildren(...options);
+      weeklyDatePicker.value = preferred.days[0].iso;
+      byId('weekly-date-title').textContent = `${task.name} · 选择完成日期`;
+      pendingWeeklyMark = { weekIndex, task, trigger };
+      weeklyDateDialog.returnValue = '';
+      weeklyDateDialog.showModal();
+    }
+
+    function fillWeeklyOverviewCell(cell, weekIndex, task) {
+      cell.className = 'weekly-overview-cell';
+      cell.rowSpan = workWeeks[weekIndex].length;
+      const layout = document.createElement('div');
+      layout.className = 'weekly-slots';
+      const slots = [];
+      for (let index = 0; index < weeklyGoal; index++) {
+        const label = document.createElement('label');
+        label.className = 'check-cell';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.className = 'task-check';
+        const dateLabel = document.createElement('span');
+        dateLabel.className = 'weekly-slot-date';
+        dateLabel.setAttribute('aria-hidden', 'true');
+        box.addEventListener('change', () => {
+          const existing = markedWorkdays(weekIndex, task)[index];
+          if (existing) {
+            setTaskCompletion(existing, task, false, box);
+          } else {
+            box.checked = false;
+            chooseWeeklyDate(weekIndex, task, box);
+          }
+        });
+        label.append(box, dateLabel);
+        layout.append(label);
+        slots.push({ box, dateLabel });
+      }
+      cell.append(layout);
+      weeklyOverviewGroups.push({ cell, weekIndex, task, slots });
+    }
+
+    function renderOverview() {
+      const headings = byId('task-headings');
+      for (const task of taskCatalog) {
+        const heading = document.createElement('th');
+        heading.scope = 'col';
+        heading.classList.toggle('weekly-heading', Boolean(task.weekly));
+        heading.classList.toggle('weekend-heading', Boolean(task.weekend));
+        heading.textContent = task.name;
+        headings.append(heading);
+      }
+      let week;
+      for (const period of periods) {
+        for (const [index, day] of period.days.entries()) {
+          if (!week || day.weekday === 1) week = checklist.createTBody();
+          const row = week.insertRow();
+          row.classList.toggle('weekend', period.weekend);
+          row.classList.toggle('weekend-continuation', index > 0);
+
+          const dateCell = document.createElement('th');
+          dateCell.scope = 'row';
+          const dateText = document.createElement('time');
+          dateText.dateTime = day.iso;
+          dateText.textContent = `${day.month}/${day.number}`;
+          const dayName = document.createElement('span');
+          dayName.className = 'day-name';
+          dayName.textContent = weekDays[day.weekday];
+          dateCell.append(dateText, dayName);
+          row.append(dateCell);
+
+          for (const task of taskCatalog) {
+            if (index > 0 && task.weekend) continue;
+            if (task.weekly && !period.weekend && period !== workWeeks[period.weekIndex][0]) continue;
+            const cell = row.insertCell();
+            if (period.weekend !== Boolean(task.weekend)) {
+              cell.className = 'inactive';
+              cell.textContent = '—';
+              continue;
+            }
+            if (task.weekly) {
+              fillWeeklyOverviewCell(cell, period.weekIndex, task);
+              continue;
+            }
+            const label = document.createElement('label');
+            label.className = 'check-cell';
+            if (period.days.length > 1) cell.rowSpan = period.days.length;
+            label.append(makeCheck(period, task));
+            cell.append(label);
+          }
+        }
+      }
+    }
+
+    periods.forEach((period, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = `${index === todayIndex ? '今天 · ' : ''}${periodLabel(period)}`;
+      picker.append(option);
+    });
+    renderOverview();
+    showPeriod(activeIndex);
+    picker.addEventListener('change', () => showPeriod(Number(picker.value)));
+    byId('prev-period').addEventListener('click', () => showPeriod(activeIndex - 1));
+    byId('next-period').addEventListener('click', () => showPeriod(activeIndex + 1));
+    weeklyDateDialog.addEventListener('close', () => {
+      const pending = pendingWeeklyMark;
+      pendingWeeklyMark = null;
+      if (weeklyDateDialog.returnValue !== 'confirm' || !pending) return;
+      const { weekIndex, task, trigger } = pending;
+      const period = workWeeks[weekIndex].find(day => day.days[0].iso === weeklyDatePicker.value);
+      if (!period || markedTasks.has(taskKey(period, task))) {
+        rewardAnnouncement.textContent = '请选择本周尚未打卡的工作日。';
+        return;
+      }
+      setTaskCompletion(period, task, true, trigger);
+    });
+    byId('overview-button').addEventListener('click', event => {
+      const overview = byId('overview');
+      overview.hidden = !overview.hidden;
+      event.currentTarget.textContent = overview.hidden ? '查看总表' : '收起总表';
+      event.currentTarget.setAttribute('aria-expanded', String(!overview.hidden));
+    });
+    byId('print-button').addEventListener('click', () => window.print());
+  </script>
+</body>
+</html>
